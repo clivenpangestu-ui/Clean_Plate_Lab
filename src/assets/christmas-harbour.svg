@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 210" fill="none">
+  <!-- A quiet harbour drawn in flat layers, like a printed Christmas postcard. -->
+  <defs>
+    <path id="spark" d="M0-4Q0-1 3 0 0 1 0 4 0 1-3 0 0-1 0-4Z" fill="#dfc28c"/>
+  </defs>
+  <circle cx="324" cy="62" r="38" fill="#e6d2ab"/>
+  <circle cx="324" cy="62" r="43" stroke="#b4ae86" stroke-opacity=".4" stroke-dasharray="1 4"/>
+  <use href="#spark" x="67" y="44"/><use href="#spark" x="183" y="19"/><use href="#spark" x="242" y="59"/>
+  <use href="#spark" x="406" y="29"/><use href="#spark" x="440" y="88"/>
+  <g fill="#e5cea1"><circle cx="123" cy="22" r="1"/><circle cx="198" cy="48" r="1.3"/><circle cx="261" cy="18" r="1.1"/><circle cx="27" cy="74" r="1"/></g>
+  <path d="M0 168Q58 147 99 157Q164 169 235 134T356 135Q427 159 480 124V210H0Z" fill="#436657"/>
+  <path d="M0 177Q64 168 130 176T263 160Q303 149 366 151T480 137V210H0Z" fill="#688373"/>
+  <path d="M0 183Q126 173 221 181T480 159V210H0Z" fill="#294d41"/>
+  <g transform="translate(199 128)" stroke-linejoin="round">
+    <path d="M24 0v47" stroke="#e5d2af" stroke-width="1.4"/>
+    <path d="M21 6 5 40l16-3Z" fill="#e7d7b8"/><path d="m27 14 18 19-18 3Z" fill="#bd8b76"/>
+    <path d="m1 43 46-4-7 7-32 3Z" fill="#152e28"/>
+  </g>
+  <g stroke="#adc4aa" stroke-opacity=".5" stroke-linecap="round">
+    <path d="m301 177 39-2m-62 8 40-1m22 3 32-1m-62 7 46-1m-144-9 24-1m-50 7 23-1m184-13 34-2"/>
+  </g>
+</svg>

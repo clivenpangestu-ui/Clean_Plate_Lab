@@ -1,3 +1,4 @@
+import { campaignActive, quoteOrder } from "./christmas.js";
 import { addons, proteinTiers } from "../data/site.js";
 import { isServiceDate } from "./kitchen.js";
 import { describeCustomization } from "./mealCustomization.js";
@@ -70,6 +71,7 @@ export function buildSimplifiedWhatsAppOrderMessage({
   mapsUrl = "",
   selectedPrice = 40000,
   totalCost = 40000,
+  pricing,
   centralKitchenAddress = "Jalan G. Bulusaraung no. 18AA, RW.01, Pisang Utara, Ujung Pandang, Makassar City, South Sulawesi 90115",
 }) {
   const customerLines = [
@@ -144,7 +146,7 @@ export function buildSimplifiedWhatsAppOrderMessage({
   const costLines = [];
   if (!selectedAddons || selectedAddons.length === 0) {
     costLines.push(
-      `Rp${selectedPrice.toLocaleString("id-ID")} × ${totalBoxes} box = Rp${totalCost.toLocaleString("id-ID")}`,
+      `Rp${selectedPrice.toLocaleString("id-ID")} × ${totalBoxes} box = Rp${(selectedPrice * totalBoxes).toLocaleString("id-ID")}`,
     );
   } else {
     costLines.push(
@@ -155,6 +157,11 @@ export function buildSimplifiedWhatsAppOrderMessage({
         `Add-on (${addon.nameID || addon.name}): Rp${addon.price.toLocaleString("id-ID")} per meal × ${totalBoxes} meal = Rp${(addon.price * totalBoxes).toLocaleString("id-ID")}`,
       );
     });
+  }
+
+  if (pricing?.discount) {
+    costLines.push(`Subtotal: Rp${pricing.subtotal.toLocaleString("id-ID")}`);
+    costLines.push(`${pricing.campaignName}: -Rp${pricing.discount.toLocaleString("id-ID")}`);
   }
 
   return `CLEAN PLATE LAB MAKASSAR
@@ -180,7 +187,7 @@ ${deliveryLines.join("\n")}
 RINGKASAN BIAYA
 ${costLines.join("\n")}
 
-TOTAL: Rp${totalCost.toLocaleString("id-ID")}
+TOTAL: Rp${(pricing?.total ?? totalCost).toLocaleString("id-ID")}
 
 Mohon konfirmasi ketersediaan dan petunjuk pembayaran. Terima kasih.`;
 }
@@ -280,7 +287,7 @@ export function calculateOrderPricing({
     addonsPrice,
     subtotalPerMeal,
     quantity: safeQuantity,
-    total: subtotalPerMeal * safeQuantity,
+    ...quoteOrder(subtotalPerMeal * safeQuantity, campaignActive()),
   };
 }
 
@@ -312,6 +319,7 @@ export function buildWhatsAppMessage(order) {
     address: order.address || order.deliveryAddress,
     mapsUrl: order.mapsUrl,
     selectedPrice: pricing.basePrice,
+    pricing,
     totalCost: pricing.total,
     centralKitchenAddress: order.centralKitchenAddress,
   });

@@ -1,0 +1,223 @@
+.holiday-card {
+  --greeting-inset: clamp(1.5rem, 6vw, 2.5rem);
+  --paper: #faf7ee;
+  --forest: #254435;
+  --wine: #783e49;
+  display: block;
+  width: min(27rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2 * max(1rem, env(safe-area-inset-top), env(safe-area-inset-bottom)));
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #d7cfbc;
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--forest);
+  box-shadow: 0 10px 38px rgb(30 37 28 / 12%);
+}
+.greeting-scroll {
+  position: relative;
+  max-height: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--greeting-inset);
+}
+.greeting-ornaments {
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  right: 0;
+  width: 46%;
+  max-width: 12rem;
+}
+.holiday-close {
+  position: absolute;
+  inset: .3rem .3rem auto auto;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--forest);
+  cursor: pointer;
+}
+.holiday-close:hover { color: var(--wine); }
+.holiday-close:focus-visible, .holiday-action:focus-visible, .greeting-terms summary:focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: -3px;
+}
+.greeting-brand, .greeting-campaign {
+  font: 700 .65rem/1.5 var(--font-display);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.greeting-brand { margin-top: .25rem; }
+.holiday-greeting {
+  position: relative;
+  margin: clamp(2.25rem, 8vw, 3.25rem) 0 1.5rem;
+  color: var(--forest);
+  font: normal 400 clamp(3.4rem, 12vw, 4.4rem)/.94 Georgia, serif;
+  letter-spacing: -.055em;
+  text-transform: none;
+}
+.holiday-greeting em { display: block; font-weight: 400; }
+.greeting-offer { padding-top: 1.25rem; border-top: 1px solid #d8cfbb; }
+.greeting-campaign { color: var(--wine); }
+.greeting-offer strong {
+  display: block;
+  margin: .3rem 0 .5rem;
+  font: 600 clamp(2.1rem, 8vw, 2.65rem)/1 var(--font-display);
+  letter-spacing: -.06em;
+  color: var(--wine);
+}
+.greeting-offer strong span { font-size: .58em; letter-spacing: .015em; }
+.holiday-note { font: 400 .92rem/1.65 var(--font-body); color: #49554b; }
+.holiday-action {
+  margin-top: 1.4rem;
+  min-height: 46px;
+  padding-inline: 1.25rem;
+  gap: 1.4rem;
+  border-radius: 2px;
+  background: var(--forest);
+  color: #fffaf1;
+  font-size: .85rem;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+.holiday-action:hover { background: #365846; }
+.holiday-action:focus-visible { outline-color: #f4dfaf; }
+.greeting-terms { margin-top: .4rem; font: 400 .74rem/1.5 var(--font-body); color: #616558; }
+.greeting-terms summary { width: fit-content; padding: .65rem 0; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: .18em; }
+@media (max-width: 30rem) {
+  .holiday-card { --greeting-inset: clamp(1rem, 5vw, 1.4rem); }
+  .holiday-action { width: 100%; }
+  .greeting-terms summary { min-height: 44px; display: flex; align-items: center; }
+}
+@media (max-height: 32rem) and (orientation: landscape) {
+  .holiday-card { --greeting-inset: 1rem; }
+  .holiday-greeting { margin: 1rem 0; font-size: 2.8rem; }
+  .greeting-ornaments { width: 6.5rem; }
+  .greeting-offer { padding-top: .7rem; }
+  .holiday-action { margin-top: .7rem; }
+}
+.greeting-terms summary::-webkit-details-marker { display: none; }
+.holiday-snow { pointer-events: none; position: fixed; inset: 0; overflow: hidden; z-index: 35; contain: strict; }
+.holiday-snow i { position: absolute; top: -18px; aspect-ratio: 1; animation: holiday-fall linear infinite; }
+.snow-dot { border-radius: 50%; background: #fff; border: 1px solid #70846c; }
+.snow-crystal svg { display: block; width: 100%; height: 100%; color: #526d53; filter: drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff); }
+@keyframes holiday-fall { 50% { transform: translate3d(var(--drift), 50vh, 0); } 100% { transform: translate3d(0, calc(100vh + 20px), 0); } }
+@media (max-width: 600px) { .holiday-snow i:nth-child(n+9) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .holiday-snow { display: none; } }
+
+.holiday-hero-banner {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  --stub-width: 9.25rem;
+  gap: 0;
+  overflow: hidden;
+  width: 100%;
+  padding: 0;
+  margin-bottom: clamp(1.2rem, 2vw, 1.8rem);
+  border-radius: .35rem;
+  background: #264438;
+  color: #fff9ee;
+  text-align: left;
+  cursor: pointer;
+}
+.holiday-banner-message { grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; padding: .7rem clamp(1.1rem, 3vw, 2rem) 0; }
+.holiday-banner-title { font: italic 400 clamp(1.55rem, 2.5vw, 2rem)/1.1 Georgia, serif; letter-spacing: -.035em; }
+.holiday-banner-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .1rem .7rem;
+  font: 400 .75rem/1.5 var(--font-body);
+  color: #e4e9df;
+}
+/* Notches sit on the perforation, like a detachable voucher stub. */
+.holiday-hero-banner::before, .holiday-hero-banner::after {
+  content: "";
+  position: absolute;
+  right: calc(var(--stub-width) - .35rem);
+  z-index: 1;
+  width: .7rem;
+  height: .7rem;
+  border-radius: 50%;
+  background: var(--cpl-cream);
+}
+.holiday-hero-banner::before { top: -.35rem; }
+.holiday-hero-banner::after { bottom: -.35rem; }
+.holiday-banner-stub {
+  grid-area: 1 / 2 / 3 / 3;
+  display: grid;
+  place-content: center;
+  align-self: stretch;
+  width: var(--stub-width);
+  border-left: 1px dashed #ad9885;
+  color: #71414a;
+  background: #f4eddd;
+}
+.holiday-banner-stub strong { font: 650 1.65rem/1.1 var(--font-display); letter-spacing: -.04em; }
+.holiday-banner-stub small { font-size: .55em; }
+
+.holiday-harbour {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 var(--stub-width) 0 auto;
+  width: min(37%, 19rem);
+  background: url("../assets/christmas-harbour.svg") center 60% / cover no-repeat;
+  mask-image: linear-gradient(to right, transparent, black 28%, black 74%, transparent);
+}
+.holiday-banner-action {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding-block: .35rem;
+  font: 600 .8rem/1.4 var(--font-body);
+}
+.holiday-hero-banner:hover .holiday-banner-action { text-decoration: underline; text-underline-offset: .24em; }
+.holiday-hero-banner:focus-visible { outline: 3px solid #915966; outline-offset: 3px; }
+
+@media (max-width: 42rem) {
+  .holiday-hero-banner { --stub-width: 6.4rem; }
+  .holiday-banner-message { padding: .75rem .8rem 0; }
+  .holiday-banner-stub strong { font-size: 1.45rem; }
+
+  .holiday-banner-offer { column-gap: .5rem; }
+  .holiday-harbour { inset: auto var(--stub-width) 0 0; width: auto; height: 2.25rem; background-position: center 72%; mask-image: linear-gradient(to right, transparent, black 33%, black 80%, transparent); }
+  .holiday-banner-action { gap: .2rem; margin-top: .3rem; padding: 0; font-size: .65rem; }
+}
+/* A full-width stage makes the entire flight visible between the text and voucher edge. */
+.santa-flight-lane {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.santa-flight-lane::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(66%, 12rem);
+  background: url("../assets/santa-flight.svg") center / contain no-repeat;
+}
+.banner-flight { grid-area: 2 / 1; width: 100%; height: clamp(3rem, 4.5vw, 3.5rem); }
+.greeting-flight {
+  margin: .7rem calc(-1 * var(--greeting-inset)) calc(-1 * var(--greeting-inset));
+  height: clamp(3.6rem, 15vw, 4.25rem);
+  background: var(--forest);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .santa-flight-lane::after { animation: santa-crossing 12s linear -2s infinite; }
+}
+@keyframes santa-crossing {
+  0% { transform: translateX(-100cqw); }
+  48% { transform: translate(calc(50% - 50cqw), -3%); }
+  96%, 100% { transform: translateX(100%); }
+}

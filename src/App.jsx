@@ -4,6 +4,8 @@ import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
 import { KitchenBreakNotice } from "./components/KitchenBreakNotice";
 import { WhatsAppFloatingCta } from "./components/WhatsAppFloatingCta";
+import { ChristmasWelcome } from "./components/ChristmasWelcome";
+import { campaignActive, christmas } from "./lib/christmas";
 import HomePage from "./pages/HomePage";
 import { SectionErrorBoundary } from "./components/SectionErrorBoundary";
 import { analytics, trackEvent } from "./lib/analytics";
@@ -109,6 +111,28 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function App() {
+  const [holidayActive, setHolidayActive] = React.useState(campaignActive);
+  const syncCampaign = React.useCallback(() => setHolidayActive(campaignActive()), []);
+  React.useEffect(() => {
+    if (!christmas.startDate || !christmas.endDate) return;
+    let timer;
+    const sync = () => {
+      clearTimeout(timer);
+      syncCampaign();
+      const now = Date.now();
+      const next = [
+        Date.parse(christmas.startDate + "T00:00:00+08:00"),
+        Date.parse(christmas.endDate + "T23:59:59.999+08:00") + 1,
+      ].find(boundary => boundary > now);
+      if (next) timer = window.setTimeout(sync, Math.min(next - now, 2147483647));
+    };
+    sync();
+    window.addEventListener("focus", sync);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", sync);
+    };
+  }, [syncCampaign]);
   const [orderModalOpen, setOrderModalOpen] = React.useState(
     () => window.location.hash === "#order-form",
   );
@@ -195,10 +219,11 @@ export default function App() {
           </SectionErrorBoundary>
         ) : (
           <div className="min-h-screen bg-[var(--cpl-cream)] text-[var(--cpl-dark)]">
+            {holidayActive && <ChristmasWelcome ordering={orderModalOpen} onOrder={() => handleBuild("season_of_giving")} />}
             <KitchenBreakNotice enabled={!orderModalOpen} onOrder={() => handleBuild("kitchen_break")} />
             <Navbar onOpenOrder={() => handleBuild("navigation")} hidden={orderModalOpen} />
             <main id="main-content" tabIndex="-1" className="outline-none">
-              <HomePage onBuild={handleBuild} />
+              <HomePage onBuild={handleBuild} holidayActive={holidayActive} />
             </main>
             <Footer />
             <WhatsAppFloatingCta hidden={orderModalOpen} />
@@ -206,6 +231,8 @@ export default function App() {
               <SectionErrorBoundary sectionName="Formulir Pemesanan">
                 <React.Suspense fallback={null}>
                   <OrderModal
+                    holidayActive={holidayActive}
+                    refreshCampaign={syncCampaign}
                     isOpen={orderModalOpen}
                     onClose={handleCloseOrder}
                     initialProteinTier={initialProteinTier}

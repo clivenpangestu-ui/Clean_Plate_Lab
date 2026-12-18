@@ -52,7 +52,7 @@ function LegacySectionHeader({
   );
 }
 
-export default function HomePage({ onBuild }) {
+export default function HomePage({ onBuild, holidayActive }) {
   const { language } = useCpl();
   const copy = useSiteCopy();
   const isIndonesian = language === "ID";
@@ -76,6 +76,7 @@ export default function HomePage({ onBuild }) {
       />
 
       <Hero
+        holidayActive={holidayActive}
         onOpenOrder={() => onBuild("hero")}
         onScrollToLabel={() =>
           document

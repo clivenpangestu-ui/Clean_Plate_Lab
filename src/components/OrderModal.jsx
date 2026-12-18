@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { campaignActive, quoteOrder } from "../lib/christmas";
 import { getServiceDates, getOrderDateError, isServiceDate, kitchenCopy } from "../lib/kitchen";
 import { KitchenBreakNotice } from "./KitchenBreakNotice";
 import { MealCustomization, MealCustomizationSummary } from "./MealCustomization";
@@ -106,6 +107,8 @@ const isOrderDraft = (value) =>
 
 export function OrderModal({
   isOpen,
+  holidayActive,
+  refreshCampaign,
   onClose,
   initialProteinTier = 40,
   initialMealsPerDay = 1,
@@ -188,7 +191,8 @@ export function OrderModal({
   );
   const [address, setAddress] = useState("");
   const [mapsUrl, setMapsUrl] = useState(storedDraft?.mapsUrl ?? "");
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(null);
+  const [priceChanged, setPriceChanged] = useState(false);
   const [errors, setErrors] = useState({});
   const [activeStep, setActiveStep] = useState(1);
   const dialogScrollRef = useRef(null);
@@ -206,7 +210,15 @@ export function OrderModal({
   );
   const pricePerBox = selectedPrice + addonsPerBox;
   const totalBoxes = totalDays * mealsPerDay;
-  const totalCost = totalBoxes * pricePerBox;
+  const livePricing = quoteOrder(totalBoxes * pricePerBox, holidayActive);
+  const pricing = submitted?.pricing ?? livePricing;
+  const totalCost = pricing.total;
+  const discountSummary = pricing.discount > 0 && (
+    <div className="space-y-1 rounded-lg bg-[#f1f4ea] px-3 py-2 text-xs text-[#274637]">
+      <p className="flex justify-between"><span>Subtotal</span><span>Rp {pricing.subtotal.toLocaleString("id-ID")}</span></p>
+      <p className="flex justify-between font-semibold"><span>{pricing.campaignName}</span><span>−Rp {pricing.discount.toLocaleString("id-ID")}</span></p>
+    </div>
+  );
   const isIndonesian = language === "ID";
   const locale = isIndonesian ? "id-ID" : "en-GB";
   const centralKitchenAddress = t("footerCentralKitchen");
@@ -412,7 +424,8 @@ export function OrderModal({
 
   const handleOpenChange = (open) => {
     if (!open) {
-      setSubmitted(false);
+      setSubmitted(null);
+      setPriceChanged(false);
       setErrors({});
       setActiveStep(1);
       onClose();
@@ -541,7 +554,16 @@ export function OrderModal({
 
     setErrors({});
 
-    setSubmitted(true);
+    const finalPricing = quoteOrder(totalBoxes * pricePerBox, campaignActive());
+    if (finalPricing.total !== livePricing.total) {
+      refreshCampaign();
+      setPriceChanged(true);
+      return;
+    }
+    setPriceChanged(false);
+    const message = buildWhatsAppMessage();
+    setSubmitted({ pricing, message });
+    writeStoredState("last-order-pricing", { ...pricing, totalBoxes, pricePerBox, submittedAt: new Date().toISOString() });
     analytics.whatsappClicked({
       proteinTier,
       cateringPeriod,
@@ -551,8 +573,6 @@ export function OrderModal({
       totalCost,
       hasReferral: Boolean(referralCode.trim()),
     });
-
-    const message = buildWhatsAppMessage();
 
     const whatsappUrl = `https://api.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(message)}`;
     window.open(whatsappUrl, "_blank", "noopener,noreferrer");
@@ -568,7 +588,8 @@ export function OrderModal({
   };
 
   const handleReset = () => {
-    setSubmitted(false);
+    setSubmitted(null);
+    setPriceChanged(false);
     setErrors({});
     setActiveStep(1);
     onClose();
@@ -595,27 +616,14 @@ export function OrderModal({
       address,
       mapsUrl,
       selectedPrice,
-      addonsPerBox,
+      pricing,
       totalCost,
       centralKitchenAddress,
     });
   };
 
   const handleReopenWhatsApp = () => {
-    const validationErrors = validateForm();
-    if (Object.keys(validationErrors).length) {
-      setErrors(validationErrors);
-      setSubmitted(false);
-      const errorStep = Object.keys(validationErrors).some((key) =>
-        ["startDate", "endDate", "address", "mapsUrl", "cutlery"].includes(key),
-      ) ? 1 : 3;
-      setActiveStep(errorStep);
-      setTimeout(() => {
-        triggerShakeAndScroll(validationErrors, errorStep);
-      }, 30);
-      return;
-    }
-    const message = buildWhatsAppMessage();
+    const message = submitted.message;
     const whatsappUrl = `https://api.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(message)}`;
     window.open(whatsappUrl, "_blank", "noopener,noreferrer");
   };
@@ -1628,6 +1636,8 @@ export function OrderModal({
                       </div>
                     </div>
 
+                    {discountSummary}
+                    {priceChanged && <p role="alert">{isIndonesian ? "Promo berubah. Periksa kembali total pesanan." : "The offer has changed. Please review your updated total."}</p>}
                     <div className="flex items-center justify-between gap-3 rounded-xl bg-[#1E1E1E] px-3.5 py-3 text-white">
                       <p className="font-display text-[9px] font-bold uppercase tracking-wide text-white/65">
                         {t("orderEstimatedTotal")}
@@ -1662,6 +1672,7 @@ export function OrderModal({
                     )}
                   </div>
                   <div className="space-y-3 p-5 text-[11px]">
+                    {discountSummary}
                     <div className="flex justify-between gap-3"><span className="text-[#6B7860]">{isIndonesian ? "Tarif" : "Rate"}</span><strong>{activeStep > 1 && hasDateRange ? periodLabel : "—"}</strong></div>
                     <div className="flex justify-between gap-3"><span className="text-[#6B7860]">{orderCopy.servingsPerDay}</span><strong>{mealsPerDay}x / {isIndonesian ? "hari" : "day"}</strong></div>
                     <div className="flex justify-between gap-3"><span className="text-[#6B7860]">{isIndonesian ? "Hari layanan" : "Service days"}</span><strong>{activeStep > 1 && hasDateRange ? totalDays : "—"}</strong></div>
@@ -1890,6 +1901,7 @@ export function OrderModal({
                   </div>
                 </div>
 
+                {discountSummary}
                 <div className="mt-4 flex items-center justify-between rounded-xl border border-[#1E1E1E]/15 bg-white px-4 py-3 shadow-xs">
                   <span className="font-display text-xs font-bold uppercase tracking-wider text-[#6B7860]">
                     {t("orderEstimatedTotal")}

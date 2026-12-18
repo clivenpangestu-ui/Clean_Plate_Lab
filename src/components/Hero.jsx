@@ -3,10 +3,12 @@ import { CplBadgeLogo, CplFlaskIcon } from "./CplLogo";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { ArrowRight, BadgeDollarSign, Zap, Truck } from "lucide-react";
+import { formatCurrency } from "../lib/order";
+import { christmas } from "../lib/christmas";
 import { useCpl } from "../hooks/useCpl";
 
-export function Hero({ onOpenOrder, onScrollToLabel }) {
-  const { t } = useCpl();
+export function Hero({ onOpenOrder, onScrollToLabel, holidayActive }) {
+  const { t, language } = useCpl();
   const [heroTilt, setHeroTilt] = useState({ x: 0, y: 0 });
   const [isHeroHovered, setIsHeroHovered] = useState(false);
 
@@ -57,6 +59,24 @@ export function Hero({ onOpenOrder, onScrollToLabel }) {
       <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[radial-gradient(#1E1E1E_1px,transparent_1px)] [background-size:16px_16px]" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        {holidayActive && (
+          <button type="button" className="holiday-hero-banner" onClick={onOpenOrder}>
+            <span className="holiday-banner-message">
+              <span className="holiday-banner-title">{christmas.name}</span>
+              <span className="holiday-banner-offer">
+                <span>{language === "ID" ? "Min. pembelian" : "Minimum order"} {formatCurrency(christmas.minimum)}</span>
+              </span>
+            </span>
+            <span className="holiday-harbour" aria-hidden="true" />
+            <span className="santa-flight-lane banner-flight" aria-hidden="true" />
+            <span className="holiday-banner-stub">
+              <strong>{christmas.percent}% <small>OFF</small></strong>
+              <span className="holiday-banner-action">
+                {language === "ID" ? "Pesan sekarang" : "Order now"} <ArrowRight size={15} aria-hidden="true" />
+              </span>
+            </span>
+          </button>
+        )}
         {/* Hero Grid */}
         <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Main Title & Copy */}

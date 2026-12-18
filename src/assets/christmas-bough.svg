@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 170" fill="none">
+  <defs>
+    <g id="pine" stroke-linecap="round">
+      <path d="M0 0Q36 1 72 -4" stroke="#baa077" stroke-width="1.6"/>
+      <path d="M2 0l18 -17M8 0l22 -19M16 0l21 -17M24 0l22 -16M32 -1l20 -13M40 -2l18 -11M48 -2l17 -9M56 -3l14 -6M63 -3l11 -5" stroke="#a6b79a" stroke-width="1.8"/>
+      <path d="M3 0l15 14M10 0l20 15M18 0l20 13M26 0l19 11M34 -1l19 10M42 -2l17 8M50 -2l15 6M58 -3l12 4" stroke="#7c997c" stroke-width="1.8"/>
+    </g>
+    <path id="star" d="M0 -5Q0 -1 4 0Q1 1 0 5Q-1 1 -4 0Q-1 -1 0 -5Z" fill="#e4c88d"/>
+  </defs>
+  <g stroke="#d4b984" stroke-width="1.2">
+    <path d="M90 18v57M150 20v71"/>
+    <path d="M86 74h8v5h-8zM146 90h8v5h-8z" fill="#d4b984"/>
+    <circle cx="90" cy="99" r="21" fill="#833f4b"/>
+    <path d="M90 78c-15 9-15 34 0 42m0-42c15 9 15 34 0 42m-21-21h42" opacity=".75"/>
+    <path d="M150 94c0 9-16 14-16 27s13 18 16 24c3-6 16-11 16-24s-16-18-16-27Z" fill="#d6bd89"/>
+    <path d="M150 99c-2 10-8 15-8 22s6 15 8 20m0-42c2 10 8 15 8 22s-6 15-8 20" stroke="#756347"/>
+  </g>
+  <path d="M207 -3Q130 23 36 25" stroke="#b8ab84" stroke-width="2"/>
+  <use href="#pine" transform="translate(184 4) rotate(143)"/>
+  <use href="#pine" transform="translate(165 10) rotate(194) scale(.94)"/>
+  <use href="#pine" transform="translate(135 16) rotate(144) scale(.81)"/>
+  <use href="#pine" transform="translate(109 20) rotate(199) scale(.84)"/>
+  <use href="#pine" transform="translate(80 23) rotate(163) scale(.77)"/>
+  <g fill="#b2656c"><circle cx="119" cy="26" r="3.8"/><circle cx="126" cy="23" r="3.6"/><circle cx="126" cy="30" r="3.2"/></g>
+  <use href="#star" transform="translate(52 67)"/><use href="#star" transform="translate(120 139) scale(.8)"/><use href="#star" transform="translate(174 64) scale(.7)"/>
+</svg>
