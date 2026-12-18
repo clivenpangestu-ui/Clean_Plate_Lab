@@ -22,17 +22,15 @@ const flakes = Array.from({ length: 18 }, (_, i) => ({
 export function ChristmasWelcome({ ordering, onOrder }) {
   const { language, hasSelectedLanguage } = useCpl();
   const id = language === "ID";
-  const replay = import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "christmas";
   const [dismissed, setDismissed] = useState(() => {
-    if (replay) return false;
     const lastShown = readStoredState(seenKey, Number.isFinite);
     const elapsed = Date.now() - lastShown;
-    return lastShown !== null && elapsed >= 0 && elapsed < christmas.popupIntervalDays * 86_400_000;
+    return lastShown !== null && elapsed >= 0 && elapsed < christmas.popupIntervalHours * 3_600_000;
   });
   const open = hasSelectedLanguage && !ordering && !dismissed;
   useEffect(() => {
-    if (open && !replay) writeStoredState(seenKey, Date.now());
-  }, [open, replay]);
+    if (open) writeStoredState(seenKey, Date.now());
+  }, [open]);
   return <>
     <div className="holiday-snow" aria-hidden="true">
       {flakes.map((style, i) => (

@@ -3,7 +3,7 @@ export const christmas = {
   id: "season-of-giving-2026",
   name: "Season of Giving",
   percent: 10,
-  popupIntervalDays: 3,
+  popupIntervalHours: 1,
   minimum: 150000,
   cap: 30000,
   startDate: "2026-12-18",
