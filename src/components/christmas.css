@@ -42,7 +42,7 @@
   cursor: pointer;
 }
 .holiday-close:hover { color: var(--wine); }
-.holiday-close:focus-visible, .holiday-action:focus-visible, .greeting-terms summary:focus-visible {
+.holiday-close:focus-visible, .holiday-action:focus-visible {
   outline: 2px solid var(--wine);
   outline-offset: -3px;
 }
@@ -87,12 +87,23 @@
 }
 .holiday-action:hover { background: #365846; }
 .holiday-action:focus-visible { outline-color: #f4dfaf; }
-.greeting-terms { margin-top: .4rem; font: 400 .74rem/1.5 var(--font-body); color: #616558; }
-.greeting-terms summary { width: fit-content; padding: .65rem 0; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: .18em; }
+.greeting-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .9rem;
+  margin-top: .8rem;
+  font: 500 .8rem/1.5 var(--font-body);
+  color: var(--forest);
+}
+.greeting-terms span { white-space: nowrap; }
+.greeting-terms strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--wine);
+}
 @media (max-width: 30rem) {
   .holiday-card { --greeting-inset: clamp(1rem, 5vw, 1.4rem); }
   .holiday-action { width: 100%; }
-  .greeting-terms summary { min-height: 44px; display: flex; align-items: center; }
 }
 @media (max-height: 32rem) and (orientation: landscape) {
   .holiday-card { --greeting-inset: 1rem; }
@@ -100,8 +111,8 @@
   .greeting-ornaments { width: 6.5rem; }
   .greeting-offer { padding-top: .7rem; }
   .holiday-action { margin-top: .7rem; }
+  .greeting-terms { margin-top: .45rem; font-size: .78rem; }
 }
-.greeting-terms summary::-webkit-details-marker { display: none; }
 .holiday-snow { pointer-events: none; position: fixed; inset: 0; overflow: hidden; z-index: 35; contain: strict; }
 .holiday-snow i { position: absolute; top: -18px; aspect-ratio: 1; animation: holiday-fall linear infinite; }
 .snow-dot { border-radius: 50%; background: #fff; border: 1px solid #70846c; }
@@ -215,7 +226,7 @@
 }
 .banner-flight { grid-area: 1 / 2; align-self: stretch; width: 100%; }
 .greeting-flight {
-  margin: .7rem calc(-1 * var(--greeting-inset)) calc(-1 * var(--greeting-inset));
+  margin: 1.45rem calc(-1 * var(--greeting-inset)) calc(-1 * var(--greeting-inset));
   height: clamp(3.6rem, 15vw, 4.25rem);
   background: var(--forest);
 }
