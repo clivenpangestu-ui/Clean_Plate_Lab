@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import { quoteOrder, christmas, campaignActive } from "../src/lib/christmas.js";
 import { buildSimplifiedWhatsAppOrderMessage } from "../src/lib/order.js";
 
-test("campaign uses inclusive Makassar order dates and requires a confirmed window", () => {
+test("campaign uses inclusive Makassar order dates and supports open-ended start", () => {
   const settings = { ...christmas, startDate: "2026-12-20", endDate: "2026-12-25" };
-  assert.equal(campaignActive(Date.now()), false);
+  assert.equal(campaignActive(Date.now(), { ...christmas, startDate: null, endDate: null }), false);
+  assert.equal(campaignActive(Date.parse("2026-12-17T15:59:59.999Z")), false);
+  assert.equal(campaignActive(Date.parse("2026-12-17T16:00:00Z")), true);
+  assert.equal(campaignActive(Date.now()), true);
   for (const [instant, active] of [
     ["2026-12-19T15:59:59.999Z", false], ["2026-12-19T16:00:00Z", true],
     ["2026-12-25T15:59:59.999Z", true], ["2026-12-25T16:00:00Z", false],

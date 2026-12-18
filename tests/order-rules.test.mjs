@@ -37,7 +37,7 @@ test('multi-day packages exclude every closure date and Sunday from their schedu
   assert.deepEqual(getServiceDates('2026-10-07', '2026-10-15'), ['2026-10-07', '2026-10-14', '2026-10-15']);
   assert.deepEqual(getServiceDates('2026-10-08', '2026-10-13'), []);
   assert.deepEqual(getServiceDates('2026-10-14', '2026-10-19'), ['2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-19']);
-  assert.equal(calculateOrderPricing({proteinTier: 40, addonIds: [], quantity: getServiceDates('2026-10-07', '2026-10-15').length * 2}).total, 240000);
+  assert.equal(calculateOrderPricing({proteinTier: 40, addonIds: [], quantity: getServiceDates('2026-10-07', '2026-10-15').length * 2}).subtotal, 240000);
 });
 
 test('all 64 pairs of meal customizations reach kitchen details without changing pricing', () => {

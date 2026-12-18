@@ -114,15 +114,15 @@ export default function App() {
   const [holidayActive, setHolidayActive] = React.useState(campaignActive);
   const syncCampaign = React.useCallback(() => setHolidayActive(campaignActive()), []);
   React.useEffect(() => {
-    if (!christmas.startDate || !christmas.endDate) return;
+    if (!christmas.startDate && !christmas.endDate) return;
     let timer;
     const sync = () => {
       clearTimeout(timer);
       syncCampaign();
       const now = Date.now();
       const next = [
-        Date.parse(christmas.startDate + "T00:00:00+08:00"),
-        Date.parse(christmas.endDate + "T23:59:59.999+08:00") + 1,
+        christmas.startDate ? Date.parse(christmas.startDate + "T00:00:00+08:00") : 0,
+        christmas.endDate ? Date.parse(christmas.endDate + "T23:59:59.999+08:00") + 1 : 0,
       ].find(boundary => boundary > now);
       if (next) timer = window.setTimeout(sync, Math.min(next - now, 2147483647));
     };
