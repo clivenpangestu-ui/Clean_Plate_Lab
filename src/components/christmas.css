@@ -89,13 +89,15 @@
 .holiday-action:focus-visible { outline-color: #f4dfaf; }
 .greeting-terms {
   display: flex;
-  flex-wrap: wrap;
-  gap: .2rem .9rem;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: .38rem;
   margin-top: .8rem;
-  font: 500 .8rem/1.5 var(--font-body);
+  font: 500 clamp(.64rem, 2.5vw, .74rem)/1.45 var(--font-body);
+  letter-spacing: -.01em;
   color: var(--forest);
+  white-space: nowrap;
 }
-.greeting-terms span { white-space: nowrap; }
 .greeting-terms strong {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -226,9 +228,12 @@
 }
 .banner-flight { grid-area: 1 / 2; align-self: stretch; width: 100%; }
 .greeting-flight {
-  margin: 1.45rem calc(-1 * var(--greeting-inset)) calc(-1 * var(--greeting-inset));
-  height: clamp(3.6rem, 15vw, 4.25rem);
-  background: var(--forest);
+  margin: .95rem calc(-1 * var(--greeting-inset)) calc(-1 * var(--greeting-inset));
+  height: clamp(5rem, 18vw, 5.75rem);
+  background: url("../assets/christmas-pines.svg") center bottom / 100% 100% no-repeat;
+}
+.greeting-flight::after {
+  bottom: .2rem;
 }
 @media (prefers-reduced-motion: no-preference) {
   .santa-flight-lane::after { animation: santa-crossing 12s linear -2s infinite; }

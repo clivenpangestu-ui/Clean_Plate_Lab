@@ -77,6 +77,7 @@ export function ChristmasWelcome({ ordering, onOrder }) {
           <DialogDescription className="holiday-note">A little something for your holiday season.</DialogDescription>
           <p className="greeting-terms">
             <span>{id ? "Minimum pembelian" : "Minimum order"} <strong>{formatCurrency(christmas.minimum)}</strong></span>
+            <span aria-hidden="true">·</span>
             <span>{id ? "Maksimum diskon" : "Maximum discount"} <strong>{formatCurrency(christmas.cap)}</strong></span>
           </p>
           <Button type="button" className="holiday-action" onClick={() => { setDismissed(true); onOrder(); }}>

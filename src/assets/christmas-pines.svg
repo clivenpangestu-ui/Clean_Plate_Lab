@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 100" fill="none" preserveAspectRatio="none">
+  <!-- Organic snow-draped winter hills & Nordic pines blending smoothly from the card paper. -->
+  <defs>
+    <g id="pine-deep">
+      <path d="M0 0-7 13h4l-6 11h18l-6-11h4Z" fill="#1a3226"/>
+      <path d="M0 0-3.5 6.5h7Z" fill="#dbe3d0" fill-opacity=".45"/>
+    </g>
+    <g id="pine-mid">
+      <path d="M0 0-9 16h5l-7 14h22l-7-14h5Z" fill="#315644"/>
+      <path d="M0 0-4.5 8h9Z" fill="#e5ecdc" fill-opacity=".5"/>
+    </g>
+  </defs>
+
+  <!-- Soft sage-mist snowdrift echoing the top ornament canopy -->
+  <path d="M0 11Q108 1 226 11T440 6V100H0Z" fill="#dbe2cf"/>
+  <!-- Soft mid-sage transition ridge -->
+  <path d="M0 17Q132 7 264 17T440 12V100H0Z" fill="#9eb098" fill-opacity=".45"/>
+  <!-- Deep forest winter backdrop (high contrast for Santa & reindeer) -->
+  <path d="M0 20Q122 10 248 20T440 15V100H0Z" fill="#254435"/>
+
+  <!-- Gentle winter snowfall specks (no crescent moon) -->
+  <g fill="#edf2e5">
+    <circle cx="34" cy="36" r="1.2" fill-opacity=".5"/>
+    <circle cx="76" cy="48" r=".9" fill-opacity=".35"/>
+    <circle cx="118" cy="33" r="1.1" fill-opacity=".55"/>
+    <circle cx="164" cy="44" r=".8" fill-opacity=".35"/>
+    <circle cx="206" cy="31" r="1.3" fill-opacity=".5"/>
+    <circle cx="254" cy="42" r=".9" fill-opacity=".4"/>
+    <circle cx="298" cy="29" r="1.1" fill-opacity=".55"/>
+    <circle cx="344" cy="45" r="1" fill-opacity=".35"/>
+    <circle cx="386" cy="32" r="1.3" fill-opacity=".55"/>
+    <circle cx="418" cy="43" r=".9" fill-opacity=".4"/>
+  </g>
+
+  <!-- Distant pine slope -->
+  <path d="M0 78Q68 68 142 75T296 71Q372 67 440 76V100H0Z" fill="#1d382b"/>
+
+  <!-- Layered frosted Christmas pines along the valley -->
+  <use href="#pine-mid" x="20" y="64"/>
+  <use href="#pine-deep" x="44" y="70"/>
+  <use href="#pine-mid" x="78" y="61"/>
+  <use href="#pine-deep" x="104" y="71"/>
+  <use href="#pine-mid" x="148" y="65"/>
+  <use href="#pine-deep" x="174" y="69"/>
+  <use href="#pine-mid" x="218" y="63"/>
+  <use href="#pine-deep" x="244" y="71"/>
+  <use href="#pine-mid" x="290" y="62"/>
+  <use href="#pine-deep" x="316" y="70"/>
+  <use href="#pine-mid" x="364" y="64"/>
+  <use href="#pine-deep" x="392" y="70"/>
+  <use href="#pine-mid" x="422" y="63"/>
+
+  <!-- Foreground snowy ridge -->
+  <path d="M0 89Q82 81 174 88T344 84Q396 81 440 87V100H0Z" fill="#355b48"/>
+  <path d="M0 90Q82 82 174 89T344 85Q396 82 440 88" stroke="#e2ead8" stroke-opacity=".45" stroke-width="1.3" stroke-linecap="round"/>
+</svg>
