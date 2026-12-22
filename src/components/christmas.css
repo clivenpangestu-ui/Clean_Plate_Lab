@@ -243,3 +243,58 @@
   48% { transform: translate(calc(50% - 50cqw), -3%); }
   96%, 100% { transform: translateX(100%); }
 }
+
+/* Subtle seasonal treatment scoped exclusively to This Week Menu */
+.holiday-weekly-section {
+  background-color: #faf7ee;
+  border-bottom-color: #254435;
+}
+.holiday-weekly-section::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, #254435 0%, #d4b984 50%, #783e49 100%);
+  pointer-events: none;
+}
+.holiday-weekly-bough {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: clamp(8.5rem, 16vw, 13.5rem);
+  aspect-ratio: 200 / 170;
+  background: url("../assets/christmas-bough.svg") top right / contain no-repeat;
+  opacity: 0.72;
+  pointer-events: none;
+}
+@media (max-width: 40rem) {
+  .holiday-weekly-bough {
+    width: 6.75rem;
+    opacity: 0.45;
+  }
+}
+.holiday-weekly-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid #d4b984;
+  background: #f4eddd;
+  color: #783e49;
+  padding: 0.25rem 0.65rem;
+  font-family: var(--font-display);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.holiday-weekly-card {
+  border-color: #254435;
+  box-shadow: 6px 6px 0 #254435;
+}
+.holiday-weekly-card:hover {
+  box-shadow: 9px 9px 0 #783e49;
+}
+.holiday-weekly-card-header {
+  background-color: #254435;
+  border-bottom-color: #254435;
+}

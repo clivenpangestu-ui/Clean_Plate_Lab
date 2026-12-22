@@ -11,6 +11,13 @@ import {
   seedDefaultWeeklyMenus,
 } from "../lib/menuService";
 import {
+  fetchHallOfPlatesFromSupabase,
+  createHallOfPlatesItem,
+  updateHallOfPlatesItem,
+  deleteHallOfPlatesItem,
+  reorderHallOfPlatesItems,
+} from "../lib/hallOfPlatesService";
+import {
   loginAdminUser,
   changeUserPassword,
   createAdminAccount,
@@ -20,8 +27,22 @@ import {
 } from "../lib/adminAuthService";
 import { translate } from "../data/translations";
 
+function sortPlatesByOrder(plates = []) {
+  return [...plates].sort((a, b) => {
+    const orderDiff = (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
+    if (orderDiff !== 0) return orderDiff;
+    return String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
+  });
+}
+
 export function CplProvider({ children }) {
   const [menuItems, setMenuItems] = useState([]);
+  const [hallOfPlatesItems, setHallOfPlatesItems] = useState([]);
+  const [hallOfPlatesFromDb, setHallOfPlatesFromDb] = useState(false);
+  const [hallOfPlatesMigrationPending, setHallOfPlatesMigrationPending] =
+    useState(false);
+  const [hallOfPlatesError, setHallOfPlatesError] = useState(null);
+  const [loadingHallOfPlates, setLoadingHallOfPlates] = useState(true);
   const [supabaseUser, setSupabaseUser] = useState(null);
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [userRole, setUserRole] = useState("admin");
@@ -114,9 +135,25 @@ export function CplProvider({ children }) {
     }
   }, []);
 
+  // Fetch Hall of Plates items from Supabase
+  const fetchLatestHallOfPlates = useCallback(async () => {
+    setLoadingHallOfPlates(true);
+    try {
+      const res = await fetchHallOfPlatesFromSupabase();
+      setHallOfPlatesItems(sortPlatesByOrder(res.data));
+      setHallOfPlatesFromDb(res.isFromDb);
+      setHallOfPlatesMigrationPending(Boolean(res.migrationPending));
+      setHallOfPlatesError(res.error);
+      return res;
+    } finally {
+      setLoadingHallOfPlates(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchLatestMenus();
-  }, [fetchLatestMenus]);
+    fetchLatestHallOfPlates();
+  }, [fetchLatestMenus, fetchLatestHallOfPlates]);
 
   const setLanguage = useCallback((nextLanguage) => {
     if (nextLanguage !== "ID" && nextLanguage !== "EN") return;
@@ -172,7 +209,7 @@ export function CplProvider({ children }) {
     return await deleteAdminUser(id, email);
   };
 
-  // Supabase Menu CRUD Methods
+  // Supabase Weekly Menu CRUD Methods
   const createMenuItem = async (itemData) => {
     const res = await createWeeklyMenuItem(itemData);
     if (res.success) {
@@ -222,10 +259,73 @@ export function CplProvider({ children }) {
     return { success: false, error: res.error };
   };
 
+  // Supabase Hall of Plates CRUD & Reordering Methods
+  const createHallOfPlates = async (itemData, options = {}) => {
+    const res = await createHallOfPlatesItem(itemData, options);
+    if (res.success) {
+      setHallOfPlatesItems((prev) => sortPlatesByOrder([...prev, res.data]));
+      setHallOfPlatesFromDb(true);
+      setHallOfPlatesError(null);
+      return { success: true, data: res.data };
+    }
+    return { success: false, error: res.error };
+  };
+
+  const updateHallOfPlates = async (id, updatedFields, options = {}) => {
+    const res = await updateHallOfPlatesItem(id, updatedFields, options);
+    if (res.success) {
+      setHallOfPlatesItems((prev) =>
+        sortPlatesByOrder(
+          prev.map((item) => (item.id === id ? res.data : item)),
+        ),
+      );
+      // Sync any weekly menus canonically linked to this Hall of Plates dish.
+      await fetchLatestMenus();
+      return {
+        success: true,
+        data: res.data,
+        ...(res.cleanupWarning ? { cleanupWarning: res.cleanupWarning } : {}),
+      };
+    }
+    return { success: false, error: res.error };
+  };
+
+  const deleteHallOfPlates = async (id, options = {}) => {
+    const res = await deleteHallOfPlatesItem(id, options);
+    if (res.success) {
+      setHallOfPlatesItems((prev) => prev.filter((item) => item.id !== id));
+      // Refresh weekly menus so any detached slot reflects its preserved snapshot.
+      await fetchLatestMenus();
+      return {
+        success: true,
+        ...(res.cleanupWarning ? { cleanupWarning: res.cleanupWarning } : {}),
+      };
+    }
+    return { success: false, error: res.error };
+  };
+
+  const reorderHallOfPlates = async (reorderedItems) => {
+    const previousItems = hallOfPlatesItems;
+    const orderedIds = reorderedItems.map((item) => item.id);
+    setHallOfPlatesItems(reorderedItems);
+
+    const res = await reorderHallOfPlatesItems(orderedIds);
+    if (!res.success) {
+      setHallOfPlatesItems(previousItems);
+      return { success: false, error: res.error };
+    }
+    return { success: true };
+  };
+
   return (
     <CplContext.Provider
       value={{
         menuItems,
+        hallOfPlatesItems,
+        hallOfPlatesFromDb,
+        hallOfPlatesMigrationPending,
+        hallOfPlatesError,
+        loadingHallOfPlates,
         supabaseUser,
         isAdminLoggedIn,
         setIsAdminLoggedIn,
@@ -241,11 +341,16 @@ export function CplProvider({ children }) {
         loadingMenu,
         loadingAdminSession,
         fetchLatestMenus,
+        fetchLatestHallOfPlates,
         createMenuItem,
         updateMenuItem,
         deleteMenuItem,
         toggleAvailability,
         seedDefaultMenus,
+        createHallOfPlates,
+        updateHallOfPlates,
+        deleteHallOfPlates,
+        reorderHallOfPlates,
         language,
         setLanguage,
         hasSelectedLanguage,

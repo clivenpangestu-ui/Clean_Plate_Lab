@@ -30,9 +30,13 @@ import {
   ExternalLink,
   ChevronRight,
   CalendarDays,
+  Award,
+  Link2,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { NutritionTierEditor } from "../components/NutritionTierEditor";
+import { NutritionVariationEditor } from "../components/NutritionVariationEditor";
+import { HallOfPlatesAdminPanel } from "../components/HallOfPlatesAdminPanel";
 import {
   FullScreenLoader,
   LoadingSpinner,
@@ -40,24 +44,18 @@ import {
   Skeleton,
 } from "../components/ui/loading";
 import {
-  buildNutritionByTier,
   formatMenuDate,
   getMenuSlot,
   getMenuSlotFromDate,
   getWeeklyMenuDate,
   isMenuDateForSlot,
-  normalizeNutritionByTier,
 } from "../lib/menuService";
-
-const INITIAL_NUTRITION_BY_TIER = buildNutritionByTier({
-  protein: 80,
-  carbs: 120,
-  fat: 25,
-  fiber: 0.14,
-  sodium: 1300,
-  potassium: 350,
-  kcal: 1050,
-});
+import {
+  createEmptyNutritionVariations,
+  getNutritionCompletionSummary,
+  normalizeNutritionVariationsDraft,
+  validateNutritionVariations,
+} from "../lib/nutrition";
 
 const MENU_DAY_BY_SLOT = {
   1: { day: "Monday / Senin", code: "CPL-MON", label: "Senin / Monday" },
@@ -74,16 +72,13 @@ const INITIAL_FORM_STATE = {
   name: "",
   day: "Monday / Senin",
   menuDate: getWeeklyMenuDate(1),
-  protein: 80,
-  carbs: 120,
-  fat: 25,
-  fiber: 0.14,
-  sodium: 1300,
-  potassium: 350,
-  kcal: 1050,
-  nutritionByTier: INITIAL_NUTRITION_BY_TIER,
-  tags_ID: ["Monday / Senin", "80g Protein"],
-  tags_EN: ["Monday", "80g Protein"],
+  plateId: null,
+  linkedPlate: null,
+  hasWeeklyOverride: false,
+  nutritionSource: "standalone",
+  ownNutritionVariations: createEmptyNutritionVariations(),
+  tags_ID: ["Monday / Senin"],
+  tags_EN: ["Monday"],
   desc_ID: "",
   desc_EN: "",
   batch: "MON-01",
@@ -101,23 +96,35 @@ export default function AdminPage() {
     getAdminUsers,
     deleteAdminUserAccount,
     menuItems,
+    hallOfPlatesItems,
+    hallOfPlatesFromDb,
+    hallOfPlatesMigrationPending,
+    hallOfPlatesError,
+    loadingHallOfPlates,
     isFromDb,
     menuError,
     loadingMenu,
     loadingAdminSession,
     fetchLatestMenus,
+    fetchLatestHallOfPlates,
     createMenuItem,
     updateMenuItem,
     deleteMenuItem,
     seedDefaultMenus,
+    createHallOfPlates,
+    updateHallOfPlates,
+    deleteHallOfPlates,
+    reorderHallOfPlates,
   } = useCpl();
 
-  // Active Tab: "menu" | "users" | "password"
+  // Active Tab: "menu" | "hall-of-plates" | "users" | "password"
   const [activeTab, setActiveTab] = useState("menu");
+  const [pendingEditPlateId, setPendingEditPlateId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState("grid"); // "grid" | "table"
   const [translating, setTranslating] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [weeklyFormErrors, setWeeklyFormErrors] = useState([]);
 
   // Auto-translate ID description to English
   const handleAutoTranslate = async () => {
@@ -226,16 +233,35 @@ export default function AdminPage() {
     }
   };
 
+  const showTransientStatus = (message) => {
+    setStatusMessage(message);
+    setTimeout(() => setStatusMessage(""), 4500);
+  };
+
   // Open Form to Create Meal
   const handleOpenCreate = () => {
     setIsEditing(false);
-    setFormState({ ...INITIAL_FORM_STATE, menuDate: getWeeklyMenuDate(1) });
+    setWeeklyFormErrors([]);
+    setFormState({
+      ...INITIAL_FORM_STATE,
+      menuDate: getWeeklyMenuDate(1),
+      ownNutritionVariations: createEmptyNutritionVariations(),
+    });
     setEditModalOpen(true);
   };
 
   // Open Form to Edit Meal
   const handleOpenEdit = (item) => {
     setIsEditing(true);
+    setWeeklyFormErrors([]);
+    const resolvedLinkedPlate =
+      item.plateId
+        ? hallOfPlatesItems.find((p) => p.id === item.plateId) ||
+          item.linkedPlate ||
+          null
+        : null;
+    const hasWeeklyOverride = Boolean(item.plateId && item.hasWeeklyOverride);
+
     setFormState({
       id: item.id,
       code: item.code || "CPL-MENU",
@@ -243,14 +269,20 @@ export default function AdminPage() {
       day: item.day || "Monday / Senin",
       menuDate:
         item.menuDate || item.menu_date || getWeeklyMenuDate(getMenuSlot(item)),
-      protein: item.protein ?? 80,
-      carbs: item.carbs ?? 120,
-      fat: item.fat ?? 25,
-      fiber: item.fiber ?? 0.14,
-      sodium: item.sodium ?? 1300,
-      potassium: item.potassium ?? 350,
-      kcal: item.kcal ?? 1050,
-      nutritionByTier: normalizeNutritionByTier(item.nutritionByTier, item),
+      plateId: item.plateId ?? null,
+      linkedPlate: resolvedLinkedPlate,
+      hasWeeklyOverride,
+      nutritionSource: item.plateId
+        ? hasWeeklyOverride
+          ? "override"
+          : "canonical"
+        : "standalone",
+      ownNutritionVariations:
+        item.plateId && !hasWeeklyOverride
+          ? null
+          : item.ownNutritionVariations ||
+            item.nutritionVariations ||
+            createEmptyNutritionVariations(),
       tags_ID: Array.isArray(item.tags_ID)
         ? item.tags_ID
         : [item.day || "Today"],
@@ -262,6 +294,96 @@ export default function AdminPage() {
       batch: item.batch || "BATCH-01",
     });
     setEditModalOpen(true);
+  };
+
+  const handleLinkedPlateSelect = (selectedPlateId) => {
+    setWeeklyFormErrors([]);
+
+    if (!selectedPlateId) {
+      // Detach to standalone mode: keep existing nutrition (or canonical snapshot if currently linked)
+      setFormState((current) => {
+        const fallbackDraft =
+          current.ownNutritionVariations ||
+          current.linkedPlate?.nutritionVariations ||
+          createEmptyNutritionVariations();
+        return {
+          ...current,
+          plateId: null,
+          linkedPlate: null,
+          hasWeeklyOverride: false,
+          nutritionSource: "standalone",
+          ownNutritionVariations: structuredClone(fallbackDraft),
+        };
+      });
+      return;
+    }
+
+    const plate = hallOfPlatesItems.find((item) => item.id === selectedPlateId);
+    if (!plate) return;
+
+    setFormState((current) => ({
+      ...current,
+      plateId: plate.id,
+      linkedPlate: plate,
+      hasWeeklyOverride: false,
+      nutritionSource: "canonical",
+      ownNutritionVariations: null,
+      // Auto-fill title & descriptions on new slots (or if blank)
+      name: !isEditing || !current.name.trim() ? plate.name : current.name,
+      desc_ID:
+        !isEditing || !current.desc_ID.trim() ? plate.desc_ID : current.desc_ID,
+      desc_EN:
+        !isEditing || !current.desc_EN.trim() ? plate.desc_EN : current.desc_EN,
+    }));
+  };
+
+  const handleEnableWeeklyOverride = () => {
+    setWeeklyFormErrors([]);
+    setFormState((current) => {
+      const sourcePlate =
+        hallOfPlatesItems.find((p) => p.id === current.plateId) ||
+        current.linkedPlate;
+      const seedDraft =
+        current.ownNutritionVariations ||
+        sourcePlate?.nutritionVariations ||
+        createEmptyNutritionVariations();
+      return {
+        ...current,
+        hasWeeklyOverride: true,
+        nutritionSource: "override",
+        ownNutritionVariations: structuredClone(seedDraft),
+      };
+    });
+  };
+
+  const handleRevertToCanonical = () => {
+    setWeeklyFormErrors([]);
+    setFormState((current) => ({
+      ...current,
+      hasWeeklyOverride: false,
+      nutritionSource: "canonical",
+      ownNutritionVariations: null,
+    }));
+  };
+
+  const handleCopyTextFromLinkedPlate = () => {
+    const sourcePlate =
+      hallOfPlatesItems.find((p) => p.id === formState.plateId) ||
+      formState.linkedPlate;
+    if (!sourcePlate) return;
+    setFormState((current) => ({
+      ...current,
+      name: sourcePlate.name,
+      desc_ID: sourcePlate.desc_ID,
+      desc_EN: sourcePlate.desc_EN,
+    }));
+  };
+
+  const handleJumpToHallOfPlatesEdit = (plateId) => {
+    if (!plateId) return;
+    setEditModalOpen(false);
+    setActiveTab("hall-of-plates");
+    setPendingEditPlateId(plateId);
   };
 
   const handleMenuDateChange = (event) => {
@@ -299,10 +421,13 @@ export default function AdminPage() {
   const handleFormSave = async (e) => {
     e.preventDefault();
     setStatusMessage("");
+    setWeeklyFormErrors([]);
 
     const menuSlot = getMenuSlot(formState);
     if (!isMenuDateForSlot(formState.menuDate, menuSlot)) {
-      alert(`Tanggal menu harus sesuai dengan hari ${formState.day}.`);
+      setWeeklyFormErrors([
+        `Tanggal menu harus sesuai dengan hari ${formState.day}.`,
+      ]);
       return;
     }
 
@@ -313,40 +438,86 @@ export default function AdminPage() {
         (item.day || "").toLowerCase().includes(dayKeyword),
       );
       if (existingMeal) {
-        alert(
+        setWeeklyFormErrors([
           `Hari "${formState.day}" sudah memiliki menu (${existingMeal.name}). Katalog katering ini khusus 6 hari (Senin - Sabtu). Silakan gunakan tombol Edit pada menu "${existingMeal.name}" untuk memperbaruinya.`,
-        );
+        ]);
         return;
       }
     }
 
     if (!isEditing && menuItems.length >= 6) {
-      alert(
+      setWeeklyFormErrors([
         "Katalog sudah memiliki 6 menu. Edit salah satu slot atau hapus slot terlebih dahulu.",
-      );
+      ]);
       return;
+    }
+
+    const isLinkedCanonical = Boolean(
+      formState.plateId && !formState.hasWeeklyOverride,
+    );
+    const activeLinkedPlate = formState.plateId
+      ? hallOfPlatesItems.find((p) => p.id === formState.plateId) ||
+        formState.linkedPlate ||
+        null
+      : null;
+
+    let validatedOwnVariations = null;
+    if (isLinkedCanonical) {
+      if (!activeLinkedPlate?.nutritionVariations) {
+        setWeeklyFormErrors([
+          "Data nutrisi canonical dari menu Hall of Plates yang ditautkan tidak ditemukan.",
+        ]);
+        return;
+      }
+    } else {
+      const prepared = normalizeNutritionVariationsDraft(
+        formState.ownNutritionVariations,
+      );
+      const check = validateNutritionVariations(prepared);
+      if (!check.valid) {
+        setWeeklyFormErrors(check.errors.slice(0, 6));
+        return;
+      }
+      validatedOwnVariations = check.data;
     }
 
     setActionLoading(true);
     try {
-      const payload = { ...formState };
+      const payload = {
+        ...formState,
+        plateId: formState.plateId || null,
+        linkedPlate: activeLinkedPlate,
+        hasWeeklyOverride: Boolean(
+          formState.plateId && formState.hasWeeklyOverride,
+        ),
+        nutritionSource: isLinkedCanonical
+          ? "canonical"
+          : formState.plateId
+            ? "override"
+            : "standalone",
+        ownNutritionVariations: isLinkedCanonical
+          ? null
+          : validatedOwnVariations,
+        nutritionVariations: isLinkedCanonical
+          ? activeLinkedPlate.nutritionVariations
+          : validatedOwnVariations,
+      };
 
       const res = isEditing
         ? await updateMenuItem(formState.id, payload)
         : await createMenuItem(payload);
 
       if (!res.success) {
-        alert(`Gagal menyimpan menu: ${res.error}`);
+        setWeeklyFormErrors([`Gagal menyimpan menu: ${res.error}`]);
         return;
       }
 
       setEditModalOpen(false);
-      setStatusMessage(
+      showTransientStatus(
         isEditing
           ? "Menu berhasil diperbarui!"
           : "Menu baru berhasil ditambahkan!",
       );
-      setTimeout(() => setStatusMessage(""), 4000);
     } finally {
       setActionLoading(false);
     }
@@ -481,6 +652,91 @@ export default function AdminPage() {
   });
 
   const loggedInEmail = supabaseUser?.email || "cleanplatelab.id@gmail.com";
+
+  // Context-aware DB status badge so the header never implies Hall of Plates is
+  // database-ready before its SQL migration has been applied.
+  const dbStatus = (() => {
+    if (activeTab === "hall-of-plates") {
+      if (loadingHallOfPlates) {
+        return {
+          tone: "amber",
+          spinning: true,
+          shortLabel: "Syncing",
+          fullLabel: "Syncing Hall of Plates...",
+        };
+      }
+      if (hallOfPlatesMigrationPending) {
+        return {
+          tone: "amber",
+          spinning: false,
+          shortLabel: "Setup Pending",
+          fullLabel: "Hall of Plates: Setup Pending",
+        };
+      }
+      if (hallOfPlatesError) {
+        return {
+          tone: "slate",
+          spinning: false,
+          shortLabel: "Unavailable",
+          fullLabel: "Hall of Plates Tidak Tersedia",
+        };
+      }
+      if (hallOfPlatesFromDb) {
+        return {
+          tone: "emerald",
+          spinning: false,
+          shortLabel: "Live DB",
+          fullLabel: "Hall of Plates Live",
+        };
+      }
+    }
+
+    if (loadingMenu) {
+      return {
+        tone: "amber",
+        spinning: true,
+        shortLabel: "Syncing",
+        fullLabel: "Syncing Database...",
+      };
+    }
+    if (menuError) {
+      return {
+        tone: "slate",
+        spinning: false,
+        shortLabel: "DB Error",
+        fullLabel: "Database Tidak Tersedia",
+      };
+    }
+    if (isFromDb && hallOfPlatesMigrationPending) {
+      return {
+        tone: "emerald",
+        spinning: false,
+        shortLabel: "Weekly Live",
+        fullLabel: "Weekly Menu Live · Hall of Plates Pending",
+      };
+    }
+    if (isFromDb) {
+      return {
+        tone: "emerald",
+        spinning: false,
+        shortLabel: "Live DB",
+        fullLabel: "Live Database Active",
+      };
+    }
+    return {
+      tone: "slate",
+      spinning: false,
+      shortLabel: "Offline",
+      fullLabel: "Database Belum Terhubung",
+    };
+  })();
+
+  const dbStatusToneClass =
+    dbStatus.tone === "amber"
+      ? "border-amber-300 bg-amber-100 text-amber-900"
+      : dbStatus.tone === "emerald"
+        ? "border-emerald-300 bg-emerald-100 text-emerald-900"
+        : "border-slate-300 bg-slate-100 text-slate-700";
 
   if (loadingAdminSession) {
     return (
@@ -673,6 +929,33 @@ export default function AdminPage() {
               </span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("hall-of-plates");
+                setMobileSidebarOpen(false);
+              }}
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-xl font-display text-xs font-extrabold uppercase tracking-wider transition-all ${
+                activeTab === "hall-of-plates"
+                  ? "bg-[#8D9B7D] text-white shadow-[3px_3px_0_#000]"
+                  : "text-gray-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Award size={18} />
+                <span>The Hall of Plates</span>
+              </div>
+              {hallOfPlatesMigrationPending ? (
+                <span className="font-mono text-[9px] px-1.5 py-0.5 rounded font-black bg-amber-300 text-black uppercase">
+                  SETUP
+                </span>
+              ) : (
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-black/20 text-white font-bold">
+                  {hallOfPlatesItems.length}
+                </span>
+              )}
+            </button>
+
             {isSuperAdmin && (
               <button
                 type="button"
@@ -790,67 +1073,53 @@ export default function AdminPage() {
                   <span className="text-[#1E1E1E] truncate">
                     {activeTab === "menu"
                       ? "Katalog Menu Minggu Ini"
-                      : activeTab === "users"
-                        ? "User Management"
-                        : "Pengaturan Keamanan Password"}
+                      : activeTab === "hall-of-plates"
+                        ? "The Hall of Plates"
+                        : activeTab === "users"
+                          ? "User Management"
+                          : "Pengaturan Keamanan Password"}
                   </span>
                 </div>
                 <h2 className="line-clamp-2 font-display text-base font-black uppercase leading-tight tracking-tight text-[#1E1E1E] sm:text-2xl lg:text-3xl">
                   {activeTab === "menu"
                     ? "KATALOG THIS WEEK MENU"
-                    : activeTab === "users"
-                      ? "MANAJEMEN AKUN ADMIN"
-                      : "PENGATURAN KEAMANAN"}
+                    : activeTab === "hall-of-plates"
+                      ? "THE HALL OF PLATES"
+                      : activeTab === "users"
+                        ? "MANAJEMEN AKUN ADMIN"
+                        : "PENGATURAN KEAMANAN"}
                 </h2>
               </div>
             </div>
 
             {/* Mobile / Tablet Database Status Badge */}
             <span
-              className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold sm:inline-flex sm:text-xs xl:hidden ${
-                loadingMenu
-                  ? "border-amber-300 bg-amber-100 text-amber-900"
-                  : isFromDb
-                    ? "border-emerald-300 bg-emerald-100 text-emerald-900"
-                    : "border-slate-300 bg-slate-100 text-slate-700"
-              }`}
+              className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold sm:inline-flex sm:text-xs xl:hidden ${dbStatusToneClass}`}
             >
-              {loadingMenu ? (
+              {dbStatus.spinning ? (
                 <RefreshCw size={12} className="animate-spin" />
-              ) : isFromDb ? (
+              ) : dbStatus.tone === "emerald" ? (
                 <CheckCircle size={12} className="text-emerald-600" />
               ) : (
                 <Database size={12} />
               )}
-              {loadingMenu ? "Syncing" : menuError ? "DB Error" : "Live DB"}
+              {dbStatus.shortLabel}
             </span>
           </div>
 
           {/* Quick Header Badges & Actions */}
           <div className="flex w-full shrink-0 flex-wrap items-center justify-start gap-2.5 border-t border-[#1E1E1E]/10 pt-2 xl:w-auto xl:justify-end xl:border-t-0 xl:pt-0">
             <span
-              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold xl:inline-flex ${
-                loadingMenu
-                  ? "border-amber-300 bg-amber-100 text-amber-900"
-                  : isFromDb
-                    ? "border-emerald-300 bg-emerald-100 text-emerald-900"
-                    : "border-slate-300 bg-slate-100 text-slate-700"
-              }`}
+              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold xl:inline-flex ${dbStatusToneClass}`}
             >
-              {loadingMenu ? (
+              {dbStatus.spinning ? (
                 <RefreshCw size={13} className="animate-spin" />
-              ) : isFromDb ? (
+              ) : dbStatus.tone === "emerald" ? (
                 <CheckCircle size={13} className="text-emerald-600" />
               ) : (
                 <Database size={13} />
               )}
-              {loadingMenu
-                ? "Syncing Database..."
-                : menuError
-                  ? "Database Tidak Tersedia"
-                  : isFromDb
-                  ? "Live Database Active"
-                  : "Database Belum Terhubung"}
+              {dbStatus.fullLabel}
             </span>
 
             {activeTab === "menu" && (
@@ -1022,20 +1291,38 @@ export default function AdminPage() {
                             </p>
                             <div
                               className="mt-3 flex flex-wrap gap-1.5"
-                              aria-label="Varian protein tersedia"
+                              aria-label="Sumber nutrisi dan varian protein"
                             >
-                              {(
-                                item.availableProteinTiers || [
-                                  25, 40, 60, 80, 100,
-                                ]
-                              ).map((tier) => (
-                                <span
-                                  key={tier}
-                                  className="border border-[#1E1E1E] bg-[#E1ECD3] px-2 py-1 font-mono text-[9px] font-black text-[#1E1E1E]"
-                                >
-                                  {tier}g
+                              <span
+                                className={`inline-flex items-center gap-1 border px-2 py-1 font-mono text-[9px] font-black uppercase ${
+                                  item.nutritionSource === "canonical"
+                                    ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+                                    : item.nutritionSource === "override"
+                                      ? "border-amber-500 bg-amber-50 text-amber-900"
+                                      : "border-[#1E1E1E]/30 bg-[#FEFDF9] text-[#6B7860]"
+                                }`}
+                              >
+                                {item.nutritionSource === "canonical" ? (
+                                  <>
+                                    <Link2 size={10} />
+                                    Canonical · Hall of Plates
+                                  </>
+                                ) : item.nutritionSource === "override" ? (
+                                  "Weekly Override"
+                                ) : (
+                                  "Standalone"
+                                )}
+                              </span>
+                              {item.nutritionVariations && (
+                                <span className="border border-[#1E1E1E] bg-[#E1ECD3] px-2 py-1 font-mono text-[9px] font-black text-[#1E1E1E]">
+                                  {
+                                    getNutritionCompletionSummary(
+                                      item.nutritionVariations,
+                                    ).completedCount
+                                  }
+                                  /25 Variasi
                                 </span>
-                              ))}
+                              )}
                             </div>
                           </div>
 
@@ -1210,6 +1497,25 @@ export default function AdminPage() {
                 </div>
               )}
             </div>
+          )}
+
+          {/* TAB 1B: THE HALL OF PLATES */}
+          {activeTab === "hall-of-plates" && (
+            <HallOfPlatesAdminPanel
+              plates={hallOfPlatesItems}
+              weeklyMenuItems={menuItems}
+              loading={loadingHallOfPlates}
+              error={hallOfPlatesError}
+              migrationPending={hallOfPlatesMigrationPending}
+              onRefresh={fetchLatestHallOfPlates}
+              onCreate={createHallOfPlates}
+              onUpdate={updateHallOfPlates}
+              onDelete={deleteHallOfPlates}
+              onReorder={reorderHallOfPlates}
+              onStatusMessage={showTransientStatus}
+              editPlateId={pendingEditPlateId}
+              onClearEditPlateId={() => setPendingEditPlateId(null)}
+            />
           )}
 
           {/* TAB 2: USER MANAGEMENT (SUPERADMIN ONLY) */}
@@ -1524,7 +1830,7 @@ export default function AdminPage() {
       {/* CREATE / EDIT MEAL MODAL */}
       {editModalOpen && (
         <div className="fixed inset-0 z-50 bg-[#1E1E1E]/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-[#1E1E1E] bg-white p-4 shadow-[6px_6px_0_#1E1E1E] sm:max-h-[92vh] sm:p-7 sm:shadow-[8px_8px_0_#1E1E1E]">
+          <div className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-4xl overflow-y-auto rounded-2xl border-2 border-[#1E1E1E] bg-white p-4 shadow-[6px_6px_0_#1E1E1E] sm:max-h-[92vh] sm:p-7 sm:shadow-[8px_8px_0_#1E1E1E]">
             <div className="flex items-center justify-between border-b-2 border-[#1E1E1E] pb-3.5 mb-5 sticky top-0 bg-white z-10">
               <div>
                 <span className="font-mono text-[10px] font-bold text-[#8D9B7D] uppercase tracking-wider">
@@ -1545,10 +1851,72 @@ export default function AdminPage() {
               </button>
             </div>
 
+            {weeklyFormErrors.length > 0 && (
+              <div
+                role="alert"
+                className="mb-4 rounded-xl border-2 border-red-300 bg-red-50 p-3.5 text-xs font-bold text-red-800"
+              >
+                <div className="flex items-center gap-2">
+                  <AlertTriangle size={15} className="shrink-0 text-red-600" />
+                  <span>Periksa kembali input berikut sebelum menyimpan:</span>
+                </div>
+                <ul className="mt-1.5 list-disc space-y-0.5 pl-5 font-mono text-[11px]">
+                  {weeklyFormErrors.map((msg, idx) => (
+                    <li key={idx}>{msg}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <form
               onSubmit={handleFormSave}
               className="space-y-4 text-xs font-sans font-bold"
             >
+              {/* Link to Hall of Plates (Canonical Source) */}
+              <div className="rounded-xl border-2 border-[#1E1E1E] bg-[#FEFDF9] p-3.5 space-y-2.5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <label
+                    htmlFor="weekly-linked-plate"
+                    className="flex items-center gap-1.5 font-mono text-[10px] font-black uppercase text-[#6B7860]"
+                  >
+                    <Link2 size={13} />
+                    <span>Tautkan ke The Hall of Plates (Opsional)</span>
+                  </label>
+                  {formState.plateId && (
+                    <button
+                      type="button"
+                      onClick={handleCopyTextFromLinkedPlate}
+                      className="self-start font-mono text-[10px] font-bold text-[#6B7860] underline hover:text-[#1E1E1E] sm:self-auto"
+                    >
+                      Salin nama &amp; deskripsi dari plate
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  id="weekly-linked-plate"
+                  value={formState.plateId || ""}
+                  onChange={(e) => handleLinkedPlateSelect(e.target.value)}
+                  disabled={actionLoading || hallOfPlatesMigrationPending}
+                  className="w-full rounded-xl border-2 border-[#1E1E1E] bg-white p-2.5 text-xs font-bold text-[#1E1E1E] focus:border-[#8D9B7D] focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
+                >
+                  <option value="">
+                    — Standalone (Menu khusus minggu ini, tanpa tautan) —
+                  </option>
+                  {hallOfPlatesItems.map((plate) => (
+                    <option key={plate.id} value={plate.id}>
+                      #{plate.displayOrder} · {plate.name}
+                    </option>
+                  ))}
+                </select>
+
+                <p className="text-[10px] font-medium leading-relaxed text-[#1E1E1E]/70">
+                  {hallOfPlatesMigrationPending
+                    ? "Tautan ke The Hall of Plates akan tersedia setelah migrasi database diterapkan. Anda tetap dapat mengelola menu mingguan secara standalone seperti biasa."
+                    : "Menautkan ke The Hall of Plates membuat data nutrisi mengikuti sumber canonical secara otomatis tanpa duplikasi. Anda tetap dapat mengaktifkan override khusus minggu ini bila diperlukan."}
+                </p>
+              </div>
+
               {/* Basic info grid */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="md:col-span-2">
@@ -1618,13 +1986,101 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <NutritionTierEditor
-                value={formState.nutritionByTier}
-                onChange={(nutritionByTier) =>
-                  setFormState((current) => ({ ...current, nutritionByTier }))
-                }
-                disabled={actionLoading}
-              />
+              {/* Nutrition Section: Canonical Read-Only vs Explicit Weekly Override vs Standalone */}
+              {formState.plateId && !formState.hasWeeklyOverride ? (
+                <div className="space-y-3">
+                  <div className="flex flex-col gap-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5 font-display text-xs font-black uppercase text-emerald-900">
+                        <Link2 size={14} />
+                        <span>Nutrisi Canonical Aktif (Synced)</span>
+                      </div>
+                      <p className="text-[11px] font-medium text-emerald-900/80">
+                        Slot ini memakai data nutrisi langsung dari{" "}
+                        <strong>
+                          {(
+                            hallOfPlatesItems.find(
+                              (p) => p.id === formState.plateId,
+                            ) || formState.linkedPlate
+                          )?.name || "The Hall of Plates"}
+                        </strong>
+                        . Perubahan di Hall of Plates otomatis tercermin di sini.
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleJumpToHallOfPlatesEdit(formState.plateId)
+                        }
+                        className="rounded-lg border-2 border-[#1E1E1E] bg-white px-3 py-1.5 font-mono text-[10px] font-black uppercase text-[#1E1E1E] hover:bg-[#E1ECD3]"
+                      >
+                        Edit di Hall of Plates
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleEnableWeeklyOverride}
+                        className="rounded-lg border-2 border-amber-600 bg-amber-100 px-3 py-1.5 font-mono text-[10px] font-black uppercase text-amber-950 hover:bg-amber-200"
+                      >
+                        Override Minggu Ini
+                      </button>
+                    </div>
+                  </div>
+
+                  <NutritionVariationEditor
+                    value={
+                      (
+                        hallOfPlatesItems.find(
+                          (p) => p.id === formState.plateId,
+                        ) || formState.linkedPlate
+                      )?.nutritionVariations || createEmptyNutritionVariations()
+                    }
+                    readOnly
+                    title="Pratinjau Nutrisi Canonical (Read-Only)"
+                  />
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {formState.plateId && formState.hasWeeklyOverride && (
+                    <div className="flex flex-col gap-3 rounded-xl border-2 border-amber-500 bg-amber-50 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5 font-display text-xs font-black uppercase text-amber-950">
+                          <AlertTriangle size={14} />
+                          <span>Override Nutrisi Khusus Minggu Ini Aktif</span>
+                        </div>
+                        <p className="text-[11px] font-medium text-amber-900/85">
+                          Perubahan nutrisi di bawah hanya berlaku untuk slot mingguan ini dan tidak mengubah data canonical di The Hall of Plates.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRevertToCanonical}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border-2 border-[#1E1E1E] bg-white px-3 py-1.5 font-mono text-[10px] font-black uppercase text-[#1E1E1E] hover:bg-emerald-50"
+                      >
+                        <RotateCcw size={12} />
+                        <span>Kembalikan ke Canonical</span>
+                      </button>
+                    </div>
+                  )}
+
+                  <NutritionVariationEditor
+                    value={formState.ownNutritionVariations}
+                    onChange={(ownNutritionVariations) =>
+                      setFormState((current) => ({
+                        ...current,
+                        ownNutritionVariations,
+                      }))
+                    }
+                    disabled={actionLoading}
+                    title={
+                      formState.plateId
+                        ? "Override Nutrisi Minggu Ini (5 Tier × 5 Variasi)"
+                        : "Nutrisi Menu Standalone (5 Tier × 5 Variasi)"
+                    }
+                  />
+                </div>
+              )}
 
               {/* Descriptions Dual-Language */}
               <div className="space-y-3 pt-2">

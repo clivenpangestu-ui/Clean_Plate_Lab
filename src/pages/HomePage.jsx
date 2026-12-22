@@ -252,10 +252,10 @@ export default function HomePage({ onBuild, holidayActive }) {
       </section>
 
       <SectionErrorBoundary sectionName="Menu Minggu Ini">
-        <ThisWeekMenuSection />
+        <ThisWeekMenuSection holidayActive={holidayActive} />
       </SectionErrorBoundary>
 
-      <SectionErrorBoundary sectionName="Arsip Menu">
+      <SectionErrorBoundary sectionName="The Hall of Plates">
         <MenuArchiveSection />
       </SectionErrorBoundary>
 
